@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gsviqbz2qnmGy0BrwH2OQT4BYUCLi8Ni9SBpO25mVmk='; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HKDlalpAJSpb3qKhuR3eex9kcrOiywyO8AngJN25Vy8='; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Macros</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -700,7 +700,7 @@ body.on-today .toast.show{transform:translateY(0)}
 (function(){
 'use strict';
 if(window.top!==window.self){ const m=document.getElementById('app'); m.textContent=''; const p=document.createElement('p'); p.className='loading'; p.textContent='For your security, Macros can’t be opened inside another page. Open it directly instead.'; m.appendChild(p); document.querySelector('.nav').hidden=true; return; }
-const VERSION='3.40';
+const VERSION='3.41';
 /* ---------- data ---------- */
 const DATA=JSON.parse(document.getElementById('afcd').textContent);
 const PRESETS=JSON.parse(document.getElementById('presets').textContent);
@@ -1505,11 +1505,12 @@ function targetsHTML(){
   ${man?`<div class="form">${mi('kcal','Energy','kcal')}${mi('p','Protein','g')}${mi('c','Carbs','g')}${mi('f','Fat','g')}${mi('fib','Fibre','g')}</div>`:''}`;
 }
 
-/* ---------- back gesture (3.5: Little Charlie stacked guard + tab history + double-back exit) ---------- */
-const NAV={guard:false,skip:0,t:null,hist:[],exitAt:0,
+/* ---------- back gesture (3.41: user-activated guard for Android Chrome + tab history + double-back exit) ---------- */
+const NAV={guard:false,skip:0,hist:[],exitAt:0,activated:false,
   pushTab(prev){ if(prev&&prev!=='setup'&&prev!=='recipe'&&this.hist[this.hist.length-1]!==prev){ this.hist.push(prev); if(this.hist.length>10) this.hist.shift(); } },
   undoable(){ return UI.view!=='setup'; },
-  sync(){ clearTimeout(this.t); this.t=setTimeout(()=>{ const u=this.undoable(); try{ if(u&&!this.guard){ history.pushState({macros:1},''); this.guard=true; } else if(!u&&this.guard){ this.guard=false; this.skip++; history.back(); } }catch(e){} },0); },
+  arm(){ this.activated=true; this.sync(); },
+  sync(){ if(!this.activated) return; const u=this.undoable(); try{ if(u&&!this.guard){ history.pushState({macros:1},''); this.guard=true; } else if(!u&&this.guard){ this.guard=false; this.skip++; history.back(); } }catch(e){} },
   pop(){ if(this.skip>0){ this.skip--; return; } this.guard=false;
     if(Sheet.isOpen){ if(SH&&SH.fromSearch&&SH.pick&&(SH.ctx.mode==='log'||SH.ctx.mode==='recipe')) ACT.back(); else Sheet.close(); this.sync(); return; }
     if(UI.view==='recipe'){ UI.view='recipes'; render(); this.sync(); return; }
@@ -1517,6 +1518,7 @@ const NAV={guard:false,skip:0,t:null,hist:[],exitAt:0,
     if(UI.view!=='today'&&UI.view!=='setup'){ UI.view='today'; window.scrollTo(0,0); render(); this.sync(); return; }
     if(UI.view==='today'){ const now=Date.now(); if(now-this.exitAt<2000){ this.exitAt=0; return; } this.exitAt=now; toast('Press back again to exit',{ms:2000}); this.sync(); } }
 };
+window.addEventListener('pointerdown',()=>{ if(!NAV.activated) NAV.arm(); },{passive:true});
 window.addEventListener('popstate',()=>NAV.pop());
 /* ---------- sheet ---------- */
 // 3.26: search record (ROADMAP "Search record spec"). Settled queries only (3+ chars, unchanged 1.5 s or submitted);
